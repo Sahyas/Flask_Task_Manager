@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Profil - Task Manager{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-user"></i> Mój Profil</h2>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-outline-primary">
+                <i class="fas fa-arrow-left"></i> Powrót do zadań
+            </a>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-info-circle"></i> Informacje o koncie</h5>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Nazwa użytkownika:</strong> {{ current_user.username }}</p>
+                        <p><strong>Email:</strong> {{ current_user.email }}</p>
+                        <p><strong>Data rejestracji:</strong> {{ current_user.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-chart-bar"></i> Statystyki zadań</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-6 mb-3">
+                                <div class="border rounded p-3">
+                                    <h3 class="text-primary">{{ user_stats.total_tasks }}</h3>
+                                    <small class="text-muted">Wszystkie zadania</small>
+                                </div>
+                            </div>
+                            <div class="col-6 mb-3">
+                                <div class="border rounded p-3">
+                                    <h3 class="text-success">{{ user_stats.completed_tasks }}</h3>
+                                    <small class="text-muted">Ukończone</small>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="border rounded p-3">
+                                    <h3 class="text-warning">{{ user_stats.pending_tasks }}</h3>
+                                    <small class="text-muted">Oczekujące</small>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="border rounded p-3">
+                                    <h3 class="text-danger">{{ user_stats.high_priority_tasks }}</h3>
+                                    <small class="text-muted">Wysoki priorytet</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if user_stats.total_tasks > 0 %}
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-percentage"></i> Postęp</h5>
+                    </div>
+                    <div class="card-body">
+                        {% set completion_rate = (user_stats.completed_tasks / user_stats.total_tasks * 100) | round(1) %}
+                        <div class="progress mb-2">
+                            <div class="progress-bar" role="progressbar" style="width: {{ completion_rate }}%">
+                                {{ completion_rate }}%
+                            </div>
+                        </div>
+                        <small class="text-muted">
+                            Ukończono {{ user_stats.completed_tasks }} z {{ user_stats.total_tasks }} zadań
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

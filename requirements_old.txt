@@ -1,0 +1,10 @@
+# Stare wymagania - nie używane
+# Zostawiłem na wszelki wypadek
+
+Flask==2.0.1
+Flask-SQLAlchemy==2.5.1
+Flask-Login==0.5.0
+Werkzeug==2.0.1
+
+# Te wersje są starsze niż w requirements.txt
+# Może kiedyś będą potrzebne

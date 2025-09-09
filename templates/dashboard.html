@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Task Manager{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-tasks"></i> Moje Zadania</h2>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#taskModal">
+                <i class="fas fa-plus"></i> Dodaj Zadanie
+            </button>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <select class="form-select" id="priorityFilter">
+                    <option value="">Wszystkie priorytety</option>
+                    <option value="high">Wysoki</option>
+                    <option value="medium">Średni</option>
+                    <option value="low">Niski</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <select class="form-select" id="statusFilter">
+                    <option value="">Wszystkie statusy</option>
+                    <option value="false">Nieukończone</option>
+                    <option value="true">Ukończone</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <input type="text" class="form-control" id="searchInput" placeholder="Szukaj zadań...">
+            </div>
+        </div>
+
+        <div id="tasksList">
+            {% for task in tasks %}
+            <div class="card mb-3 task-card" data-priority="{{ task.priority }}" data-completed="{{ task.completed|lower }}">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="flex-grow-1">
+                            <h5 class="card-title d-flex align-items-center">
+                                <button class="btn btn-sm me-3 status-btn {% if task.completed %}btn-success{% else %}btn-outline-secondary{% endif %}" 
+                                        onclick="toggleTask({{ task.id }})" 
+                                        title="{% if task.completed %}Oznacz jako nieukończone{% else %}Oznacz jako ukończone{% endif %}">
+                                    {% if task.completed %}
+                                        <i class="fas fa-check me-1"></i>Ukończone
+                                    {% else %}
+                                        <i class="fas fa-clock me-1"></i>W trakcie
+                                    {% endif %}
+                                </button>
+                                <span class="{% if task.completed %}text-decoration-line-through text-muted{% endif %}">{{ task.title }}</span>
+                                <span class="badge bg-{{ 'danger' if task.priority == 'high' else 'warning' if task.priority == 'medium' else 'info' }} ms-2">
+                                    {{ task.priority.title() }}
+                                </span>
+                            </h5>
+                            {% if task.description %}
+                                <p class="card-text text-muted">{{ task.description }}</p>
+                            {% endif %}
+                            {% if task.due_date %}
+                                <small class="text-muted">
+                                    <i class="fas fa-calendar"></i> Termin: {{ task.due_date.strftime('%d.%m.%Y %H:%M') }}
+                                    {% if task.due_date.second > 0 %}
+                                        :{{ task.due_date.strftime('%S') }}
+                                    {% endif %}
+                                </small>
+                            {% endif %}
+                        </div>
+                        <div class="btn-group" role="group">
+                            <button class="btn btn-sm btn-outline-primary" onclick="editTask({{ task.id }})">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteTask({{ task.id }})">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if not tasks %}
+        <div class="text-center py-5">
+            <i class="fas fa-tasks fa-3x text-muted mb-3"></i>
+            <h4 class="text-muted">Brak zadań</h4>
+            <p class="text-muted">Dodaj swoje pierwsze zadanie, aby rozpocząć!</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal fade" id="taskModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="taskModalTitle">Dodaj Zadanie</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="taskForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="taskTitle" class="form-label">Tytuł zadania</label>
+                        <input type="text" class="form-control" id="taskTitle" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="taskDescription" class="form-label">Opis</label>
+                        <textarea class="form-control" id="taskDescription" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="taskPriority" class="form-label">Priorytet</label>
+                        <select class="form-select" id="taskPriority">
+                            <option value="low">Niski</option>
+                            <option value="medium" selected>Średni</option>
+                            <option value="high">Wysoki</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Termin</label>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label for="taskDueDate" class="form-label small">Data</label>
+                                <input type="date" class="form-control" id="taskDueDate">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="taskDueTime" class="form-label small">Godzina</label>
+                                <input type="time" class="form-control" id="taskDueTime" step="60">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                    <button type="submit" class="btn btn-primary">Zapisz</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let editingTaskId = null;
+
+    function showError(message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-danger alert-dismissible fade show';
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        const container = document.querySelector('.container');
+        container.insertBefore(alertDiv, container.firstChild);
+        
+        setTimeout(() => {
+            const bsAlert = new bootstrap.Alert(alertDiv);
+            bsAlert.close();
+        }, 5000);
+    }
+
+    function showSuccess(message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-success alert-dismissible fade show';
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        const container = document.querySelector('.container');
+        container.insertBefore(alertDiv, container.firstChild);
+        
+        setTimeout(() => {
+            const bsAlert = new bootstrap.Alert(alertDiv);
+            bsAlert.close();
+        }, 3000);
+    }
+
+    document.getElementById('taskModal').addEventListener('hidden.bs.modal', function() {
+        document.getElementById('taskForm').reset();
+        editingTaskId = null;
+        document.getElementById('taskModalTitle').textContent = 'Dodaj Zadanie';
+    });
+
+    document.getElementById('taskDueDate').addEventListener('change', function() {
+        const timeField = document.getElementById('taskDueTime');
+        if (this.value && !timeField.value) {
+            timeField.value = '12:00'; // Domyślna godzina
+        }
+    });
+
+
+    document.getElementById('taskForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const dueDate = document.getElementById('taskDueDate').value;
+        const dueTime = document.getElementById('taskDueTime').value;
+        let dueDateTime = null;
+        
+        if (dueDate && dueTime) {
+            dueDateTime = `${dueDate}T${dueTime}`;
+        } else if (dueDate) {
+            dueDateTime = `${dueDate}T00:00`;
+        }
+
+        const taskData = {
+            title: document.getElementById('taskTitle').value,
+            description: document.getElementById('taskDescription').value,
+            priority: document.getElementById('taskPriority').value,
+            due_date: dueDateTime
+        };
+
+        const url = editingTaskId ? `/api/tasks/${editingTaskId}` : '/api/tasks';
+        const method = editingTaskId ? 'PUT' : 'POST';
+
+        fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(taskData)
+        })
+        .then(response => {
+            if (response.ok) {
+                showSuccess(editingTaskId ? 'Zadanie zostało zaktualizowane!' : 'Zadanie zostało dodane!');
+                
+                document.getElementById('taskForm').reset();
+                editingTaskId = null;
+                document.getElementById('taskModalTitle').textContent = 'Dodaj Zadanie';
+                
+                const modal = bootstrap.Modal.getInstance(document.getElementById('taskModal'));
+                modal.hide();
+                
+                location.reload();
+            } else {
+                return response.json().then(data => {
+                    throw new Error(data.error || 'Błąd podczas zapisywania zadania');
+                });
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showError(error.message);
+        });
+    });
+
+    function toggleTask(taskId) {
+        const button = event.target.closest('.status-btn');
+        const originalContent = button.innerHTML;
+        
+        button.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Przełączanie...';
+        button.disabled = true;
+        
+        fetch(`/api/tasks/${taskId}/toggle`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            button.innerHTML = '<i class="fas fa-check me-1"></i>Gotowe!';
+            button.classList.remove('btn-outline-secondary');
+            button.classList.add('btn-success');
+            
+            setTimeout(() => {
+                location.reload();
+            }, 500);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            button.innerHTML = originalContent;
+            button.disabled = false;
+            showError('Błąd podczas aktualizacji zadania');
+        });
+    }
+
+    function editTask(taskId) {
+        fetch(`/api/tasks/${taskId}`)
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('taskTitle').value = data.title;
+            document.getElementById('taskDescription').value = data.description || '';
+            document.getElementById('taskPriority').value = data.priority;
+            if (data.due_date) {
+                const date = new Date(data.due_date);
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                const hours = String(date.getHours()).padStart(2, '0');
+                const minutes = String(date.getMinutes()).padStart(2, '0');
+                
+                document.getElementById('taskDueDate').value = `${year}-${month}-${day}`;
+                document.getElementById('taskDueTime').value = `${hours}:${minutes}`;
+            } else {
+                document.getElementById('taskDueDate').value = '';
+                document.getElementById('taskDueTime').value = '';
+            }
+            
+            editingTaskId = taskId;
+            document.getElementById('taskModalTitle').textContent = 'Edytuj Zadanie';
+            
+            const modal = new bootstrap.Modal(document.getElementById('taskModal'));
+            modal.show();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showError('Błąd podczas ładowania zadania');
+        });
+    }
+
+    function deleteTask(taskId) {
+        if (confirm('Czy na pewno chcesz usunąć to zadanie?')) {
+            fetch(`/api/tasks/${taskId}`, {
+                method: 'DELETE'
+            })
+        .then(() => {
+            location.reload();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showError('Błąd podczas usuwania zadania');
+        });
+        }
+    }
+
+    document.getElementById('priorityFilter').addEventListener('change', filterTasks);
+    document.getElementById('statusFilter').addEventListener('change', filterTasks);
+    document.getElementById('searchInput').addEventListener('input', filterTasks);
+
+    function filterTasks() {
+        const priorityFilter = document.getElementById('priorityFilter').value;
+        const statusFilter = document.getElementById('statusFilter').value;
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+
+        const taskCards = document.querySelectorAll('.task-card');
+        
+        taskCards.forEach(card => {
+            const priority = card.dataset.priority;
+            const completed = card.dataset.completed;
+            const title = card.querySelector('.card-title').textContent.toLowerCase();
+
+            const matchesPriority = !priorityFilter || priority === priorityFilter;
+            const matchesStatus = !statusFilter || completed === statusFilter;
+            const matchesSearch = !searchTerm || title.includes(searchTerm);
+
+            if (matchesPriority && matchesStatus && matchesSearch) {
+                card.style.display = 'block';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    }
+</script>
+{% endblock %}
